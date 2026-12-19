@@ -26,6 +26,7 @@ class MainActivity : Activity() {
         web = WebView(this)
         web.setBackgroundColor(NIGHT)  // no white flash before the page paints
         web.settings.javaScriptEnabled = true
+        web.settings.cacheMode = android.webkit.WebSettings.LOAD_NO_CACHE  // always the laptop's current version
         // keep the page clear of the status bar and the gesture bar (the app draws edge to edge)
         web.setOnApplyWindowInsetsListener { v, insets ->
             if (Build.VERSION.SDK_INT >= 30) {
@@ -44,7 +45,7 @@ class MainActivity : Activity() {
 
             override fun onReceivedError(v: WebView, req: android.webkit.WebResourceRequest,
                                          err: android.webkit.WebResourceError) {
-                if (req.isForMainFrame) v.loadData(offlinePage(), "text/html", "utf-8")
+                if (req.isForMainFrame) v.loadDataWithBaseURL(Backend.url(this@MainActivity), offlinePage(), "text/html", "utf-8", null)
             }
         }
         setContentView(web)
@@ -59,7 +60,8 @@ class MainActivity : Activity() {
         <p style="color:#9A9AA2">Server: ${Backend.url(this)}</p>
         <p style="color:#9A9AA2">Start the backend on the laptop, connect the phone by USB and run:<br>
         <code>adb reverse tcp:8765 tcp:8765</code></p>
-        <p><a href="${Backend.url(this)}" style="color:#fff">Try again</a></p></body>"""
+        <p style="color:#9A9AA2">Retrying every few seconds…</p>
+        <script>setTimeout(function(){location.href="${Backend.url(this)}"},3000)</script></body>"""
 
     /** Actions the dashboard can ask for. Only reachable from our own server's page (see shouldOverrideUrlLoading). */
     inner class Bridge {

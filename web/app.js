@@ -391,4 +391,11 @@ if (window.CashCompassApp) {
 }
 
 history.scrollRestoration = "manual";  // always open at the top
-refresh().catch((e) => ($("alerts").innerHTML = `<div class="alert high"><b>Can't load your data</b><span>${esc(e.message)}. Check that the CashCompass server is running.</span></div>`));
+// if the laptop isn't reachable yet (server stopped, USB link reset), keep trying quietly and recover on its own
+function boot() {
+  refresh().catch(() => {
+    $("alerts").innerHTML = `<div class="alert high"><b>Connecting to CashCompass…</b><span>Can't reach the server yet. Retrying every few seconds. On the laptop, run start-cashcompass.ps1.</span></div>`;
+    setTimeout(boot, 3000);
+  });
+}
+boot();

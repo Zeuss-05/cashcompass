@@ -123,6 +123,15 @@ def reset():
     return load_demo(con)
 
 
+@app.middleware("http")
+async def no_stale_pages(request, call_next):
+    # the phone must always fetch the current page and scripts, never an old cached copy
+    resp = await call_next(request)
+    if not request.url.path.startswith("/api/"):
+        resp.headers["Cache-Control"] = "no-cache"
+    return resp
+
+
 app.mount("/static", StaticFiles(directory=WEB), name="static")
 
 
