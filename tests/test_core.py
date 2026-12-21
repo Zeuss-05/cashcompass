@@ -103,3 +103,15 @@ def test_ask_uses_real_numbers(con):
     m = df[(df.category == "Food & Dining") & (df.date >= date(2026, 11, 1)) & (df.date < date(2026, 12, 1))]
     assert f"₹{m.amount.sum():,.0f}" in r["answer"] and len(r["sources"]) == len(m)
     assert ask(df, "Can I afford ₹15,000 on 10 Jan?")["intent"] == "afford"
+
+
+def test_statement_closing_today_is_billed():
+    # the cycle that closes on the 20th must be due on the 5th, even when "today" is the 20th
+    assert E._last_close(date(2026, 9, 20)) == date(2026, 9, 20)
+    assert E._last_close(date(2026, 9, 19)) == date(2026, 8, 20)
+
+
+def test_forecast_band_covers_rare_big_expenses(con):
+    df = E.frame(con)
+    _hist, big, rate = E._daily_discretionary(df, {r["id"] for r in E.recurring(df)}, "bank")
+    assert len(big) >= 2 and 0 < rate < 0.05  # trip, laptop, hospital in the demo data

@@ -41,12 +41,16 @@ def generate(end: date | None = None, months: int = 6, seed: int = 42):
 
     def bank_debit_upi(day, amt, vpa):
         nonlocal bal
+        if amt > bal:  # UPI declines a payment the balance can't cover
+            return
         bal -= amt
         out.append(("VM-HDFCBK", f"Rs.{_r(amt)} debited from A/c {ACC} on {_d(day)} to VPA {vpa} "
                     f"UPI Ref {ref()}. Avl Bal Rs.{_r(bal)}. Not you? Call 18002586161", at(day)))
 
     def bank_nach(day, amt, name):
         nonlocal bal
+        if amt > bal:  # bounced auto-debit: no money leaves
+            return
         bal -= amt
         out.append(("VM-HDFCBK", f"Rs.{_r(amt)} debited from A/c {ACC} on {_d(day)} towards NACH {name}. "
                     f"Avl Bal Rs.{_r(bal)}", at(day, 7)))
@@ -73,7 +77,7 @@ def generate(end: date | None = None, months: int = 6, seed: int = 42):
         nonlocal bal, card_used
         prev = _month_add(day.replace(day=1), -1)
         amt = round(cycle_spend.pop((prev.year, prev.month), 0.0), 2)
-        if amt <= 0:
+        if amt <= 0 or amt > bal:  # unpaid bill stays on the card
             return
         bal -= amt
         card_used -= amt

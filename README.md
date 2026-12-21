@@ -59,14 +59,26 @@ Start the backend first, open CashCompass on the phone and allow SMS access. New
 
 Stack: Python, FastAPI, SQLite, pandas, NumPy, scikit-learn, plain HTML/CSS/JS, Kotlin (Android).
 
+## Accuracy
+
+Measured on synthetic data with `python eval.py`:
+
+| What | Result | How |
+|---|---|---|
+| Forecast | Real balance 30 days on was inside the P10–P90 range in 137 of 160 back-tests (86%); median miss ₹3,393 | 40 simulated users, 4 start dates each, last 30 days hidden. These users were never used while tuning. |
+| Categoriser | 55% right first guess on 310 merchant names it never saw | 5-fold cross-validation on `app/merchants.py`. The user confirms each guess with one tap. |
+| SMS parser | 7,241 of 7,241 payment SMS read with the right amount; 217 of 217 OTPs ignored | 20 simulated users. Real bank SMS vary more than this. |
+
+The forecast adds rare big expenses (trips, gadgets, hospital bills) at the rate they appear in your own history, so the range stays honest.
+
 ## Assumptions and limits
 
-- Demo data is synthetic: one persona, six months, about 350 SMS. No real customer data.
-- The last 90 days of spending stand in for the near future; one-off payments over ₹5,000 aren't treated as habits.
+- Demo data is synthetic: one persona, six months, about 350 SMS; tests use 60 random variants of it. No real customer data.
+- The last 90 days of spending stand in for the near future; one-off payments over ₹5,000 are simulated as rare events, not habits.
 - The card statement closes on the 20th and is due on the 5th.
 - The phone reaches the backend over USB (`adb reverse`); the backend has no login yet, so it isn't exposed to Wi-Fi.
 - Statements are CSV only. Bank SMS formats outside the covered patterns may be missed.
 - Google Play restricts SMS access, so the app is shared as an APK. iPhones can't read SMS; they would use statement upload.
-- Not investment advice.
+- Not investment advice: buy or sell calls only from a SEBI-registered adviser.
 
 Music in the video: Sascha Ende, ende.app (CC BY 4.0).

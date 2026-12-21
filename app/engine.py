@@ -84,7 +84,7 @@ def recurring(df: pd.DataFrame) -> list[dict]:
 
 # ---------------- card state ----------------
 def _last_close(t: date) -> date:
-    return t.replace(day=CLOSE_DAY) if t.day > CLOSE_DAY else _add_months(t, -1, CLOSE_DAY)
+    return t.replace(day=CLOSE_DAY) if t.day >= CLOSE_DAY else _add_months(t, -1, CLOSE_DAY)  # closes at end of the 20th
 
 
 def card_state(df: pd.DataFrame) -> dict:
@@ -114,17 +114,22 @@ def bank_balance(df: pd.DataFrame) -> float:
 
 
 # ---------------- forecast ----------------
-def _daily_discretionary(df: pd.DataFrame, rec_ids: set[str], account: str, days: int = 90) -> np.ndarray:
+def _daily_discretionary(df: pd.DataFrame, rec_ids: set[str], account: str, days: int = 90):
+    """Daily habit spend of the last `days` days, plus the rare big one-offs (trip, laptop, hospital)
+    as (amounts, chance per day) measured over the whole history: they are rare, so need the long view."""
     t = today_of(df)
     since = t - timedelta(days=days)
-    m = ((df.direction == "debit") & (df.account == account) & (df.date > since) & (df.date <= t)
+    m = ((df.direction == "debit") & (df.account == account) & (df.date <= t)
          & ~df.category.isin(NOT_SPEND - {"Transfers"}) & (df.category != "Card bill payment"))
     d = df[m & ~(df.payee + "|" + df.direction).isin(rec_ids)]
-    d = d[d.amount <= max(5000.0, 10 * d.amount.median())] if len(d) else d  # one-offs aren't habits
-    per_day = d.groupby("date").amount.sum()
+    cap = max(5000.0, 10 * d.amount.median()) if len(d) else 5000.0
+    big = d[d.amount > cap].amount.to_numpy()
+    span = max(days, (t - df.date.min()).days) if len(df) else days
+    habit = d[(d.amount <= cap) & (d.date > since)]
+    per_day = habit.groupby("date").amount.sum()
     full = pd.Series(0.0, index=[since + timedelta(days=i + 1) for i in range(days)])
     full.update(per_day)
-    return full.to_numpy()
+    return full.to_numpy(), big, len(big) / span
 
 
 def forecast(df: pd.DataFrame, whatif: dict | None = None, seed: int = 7) -> dict:
@@ -173,10 +178,15 @@ def forecast(df: pd.DataFrame, whatif: dict | None = None, seed: int = 7) -> dic
             put(d, -float(p["amount"]), "planned purchase", "bank")
 
     rng = np.random.default_rng(seed)
-    bank_hist = _daily_discretionary(df, all_rec_ids, "bank")
-    card_hist = _daily_discretionary(df, all_rec_ids, "card")
-    bank_draw = rng.choice(bank_hist, size=(PATHS, HORIZON))
-    card_draw = rng.choice(card_hist, size=(PATHS, HORIZON)) if len(card_hist) else np.zeros((PATHS, HORIZON))
+    def draws(account):
+        hist, big, rate = _daily_discretionary(df, all_rec_ids, account)
+        out = rng.choice(hist, size=(PATHS, HORIZON)) if len(hist) else np.zeros((PATHS, HORIZON))
+        if len(big):  # rare big expenses strike at the rate seen so far
+            out += (rng.random((PATHS, HORIZON)) < rate) * rng.choice(big, size=(PATHS, HORIZON))
+        return out
+
+    bank_draw = draws("bank")
+    card_draw = draws("card")
 
     bal = np.full(PATHS, bank_balance(df))
     cycle = np.full(PATHS, cs.get("current_cycle", 0.0))
